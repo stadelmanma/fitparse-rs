@@ -284,6 +284,13 @@ pub fn from_bytes_with_options(
     options.iter().for_each(|o| processor.add_option(*o));
     while !buffer.is_empty() {
         let (buf, obj) = processor.deserialize_next(buffer)?;
+        // A complete FIT file ends with a CRC, including the last file in a chain.
+        if buf.is_empty()
+            && !matches!(obj, FitObject::Crc(_))
+            && !options.contains(&DecodeOption::SkipDataCrcValidation)
+        {
+            return Err(ErrorKind::UnexpectedEof(nom::Needed::Unknown).into());
+        }
         match obj {
             FitObject::Crc(..) => processor.reset(),
             FitObject::Header(..) => {}
