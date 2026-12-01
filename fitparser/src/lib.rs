@@ -509,6 +509,27 @@ mod tests {
     }
 
     #[test]
+    fn reject_missing_file_crc() {
+        let activity = include_bytes!("../tests/fixtures/Activity.fit").as_slice();
+        let without_crc = &activity[..activity.len() - 2];
+        let err = from_bytes(without_crc).unwrap_err();
+        assert!(matches!(*err, ErrorKind::UnexpectedEof(_)));
+
+        let chained = [activity, without_crc].concat();
+        let err = from_reader(&mut chained.as_slice()).unwrap_err();
+        assert!(matches!(*err, ErrorKind::UnexpectedEof(_)));
+    }
+
+    #[test]
+    fn allow_missing_file_crc_when_skipping_data_crc_validation() {
+        let activity = include_bytes!("../tests/fixtures/Activity.fit");
+        let without_crc = &activity[..activity.len() - 2];
+        let options = HashSet::from([de::DecodeOption::SkipDataCrcValidation]);
+        let records = de::from_bytes_with_options(without_crc, &options).unwrap();
+        assert_eq!(records.len(), 22);
+    }
+
+    #[test]
     fn parse_developer_data() {
         let data = include_bytes!("../tests/fixtures/DeveloperData.fit").to_vec();
         let fit_data = from_bytes(&data).unwrap();
