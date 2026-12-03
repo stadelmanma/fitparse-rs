@@ -277,7 +277,9 @@ pub fn fit_file_header(input: &[u8]) -> IResult<&[u8], FitFileHeader> {
         Err(Err::Incomplete(_)) => {
             // output a correct "needed" value, assume 14 bytes as default since that's preferred
             Err(Err::Incomplete(Needed::new(
-                input.first().map_or(14, |v| *v as usize - input.len()),
+                input
+                    .first()
+                    .map_or(14, |v| (*v as usize).saturating_sub(input.len())),
             )))
         }
         Err(r) => Err(r),
@@ -484,7 +486,9 @@ fn data_message_fields<'a>(
         Err(Err::Incomplete(_)) => {
             // output a correct "needed" value, subtract one because we've already parsed the header
             Err(Err::Incomplete(Needed::new(
-                def_mesg.data_message_size() - input.len() - 1,
+                def_mesg
+                    .data_message_size()
+                    .saturating_sub(input.len().saturating_add(1)),
             )))
         }
         Err(r) => Err(r),
@@ -650,6 +654,13 @@ mod tests {
         assert_eq!(hdr.profile_ver_enc, 1.0);
         assert_eq!(hdr.data_size, 757);
         assert_eq!(hdr.crc, None);
+    }
+
+    #[test]
+    fn hostile_truncated_header_returns_error() {
+        // Found by cargo-fuzz: header_size (3) < input length (4) used to
+        // underflow while computing the number of bytes needed.
+        assert!(crate::from_bytes(&[3, 10, 9, 93]).is_err());
     }
 
     #[test]
