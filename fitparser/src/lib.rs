@@ -755,4 +755,19 @@ mod tests {
             dev_field_values
         );
     }
+
+    #[test]
+    fn trailing_bytes_after_file_crc_returns_error_not_panic() {
+        for trailing in [&[0x00][..], &[0x01, 0x02, 0x03][..]] {
+            let mut data = include_bytes!("../tests/fixtures/Activity.fit").to_vec();
+            data.extend_from_slice(trailing);
+            match from_bytes(&data) {
+                Ok(_) => panic!("expected error for trailing bytes {:?}", trailing),
+                Err(e) => match *e {
+                    ErrorKind::UnexpectedEof(_) => {}
+                    _ => panic!("expected UnexpectedEof for {:?}, got {:?}", trailing, e),
+                },
+            }
+        }
+    }
 }

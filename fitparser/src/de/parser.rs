@@ -277,7 +277,9 @@ pub fn fit_file_header(input: &[u8]) -> IResult<&[u8], FitFileHeader> {
         Err(Err::Incomplete(_)) => {
             // output a correct "needed" value, assume 14 bytes as default since that's preferred
             Err(Err::Incomplete(Needed::new(
-                input.first().map_or(14, |v| *v as usize - input.len()),
+                input
+                    .first()
+                    .map_or(14, |v| (*v as usize).saturating_sub(input.len())),
             )))
         }
         Err(r) => Err(r),
